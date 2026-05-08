@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --surface: 40 33% 98%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --muted: 215 20% 65%;
+  --accent: 24 95% 60%;
+  --success: 145 63% 42%;
+  --warning: 35 92% 53%;
+  --danger: 0 84% 60%;
+}
+
+.dark {
+  --surface: 222 47% 11%;
+  --foreground: 210 40% 98%;
+  --card: 222 47% 16%;
+  --muted: 215 20% 70%;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(251, 191, 36, 0.26), transparent 35%),
+    radial-gradient(circle at bottom right, rgba(14, 165, 233, 0.18), transparent 30%),
+    hsl(var(--surface));
+  color: hsl(var(--foreground));
+  font-family: var(--font-ibm-plex-sans), sans-serif;
+}

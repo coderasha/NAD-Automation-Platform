@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nad-backend
+  namespace: nad-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nad-backend
+  template:
+    metadata:
+      labels:
+        app: nad-backend
+    spec:
+      containers:
+        - name: backend
+          image: nad/backend:latest
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - configMapRef:
+                name: nad-platform-config
+            - secretRef:
+                name: nad-platform-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nad-backend
+  namespace: nad-platform
+spec:
+  selector:
+    app: nad-backend
+  ports:
+    - port: 4000
+      targetPort: 4000

@@ -1,0 +1,11 @@
+{
+  "name": "Default NAD CSV Schema",
+  "version": "2026.1",
+  "format": "CSV",
+  "fields": [
+    { "key": "candidate_name", "label": "Candidate Name", "required": true },
+    { "key": "registration_number", "label": "Registration Number", "required": true },
+    { "key": "degree_name", "label": "Degree Name", "required": true },
+    { "key": "passing_year", "label": "Passing Year", "required": true }
+  ]
+}

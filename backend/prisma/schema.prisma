@@ -1,0 +1,294 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  DISABLED
+}
+
+enum FileType {
+  XLSX
+  XLS
+  CSV
+}
+
+enum UploadJobStatus {
+  PENDING
+  UPLOADED
+  PROCESSING
+  MAPPED
+  VALIDATED
+  GENERATED
+  NAD_UPLOADING
+  COMPLETED
+  FAILED
+}
+
+enum GeneratedFileFormat {
+  CSV
+  XML
+  JSON
+}
+
+enum NadUploadMode {
+  API
+  PORTAL_AUTOMATION
+}
+
+enum NadUploadStatus {
+  QUEUED
+  IN_PROGRESS
+  SUCCESS
+  FAILED
+  RETRYING
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  USER_CREATED
+  FILE_UPLOADED
+  MAPPING_UPDATED
+  VALIDATION_COMPLETED
+  FILE_GENERATED
+  NAD_UPLOAD_TRIGGERED
+  NAD_UPLOAD_FAILED
+  SETTINGS_UPDATED
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ERROR
+  SUCCESS
+}
+
+enum JobQueueType {
+  FILE_PROCESSING
+  VALIDATION
+  NAD_GENERATION
+  NAD_UPLOAD
+  RETRY_FAILURES
+}
+
+model College {
+  id               String            @id @default(uuid())
+  code             String            @unique
+  name             String
+  email            String?
+  contactNumber    String?
+  address          String?
+  tenantSlug       String            @unique
+  nadInstitutionId String?
+  isActive         Boolean           @default(true)
+  settings         Json?
+  users            User[]
+  uploadJobs       UploadJob[]
+  templates        MappingTemplate[]
+  schemas          NadSchema[]
+  notifications    Notification[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model User {
+  id             String        @id @default(uuid())
+  collegeId      String?
+  roleId         String
+  name           String
+  email          String        @unique
+  passwordHash   String
+  status         UserStatus    @default(ACTIVE)
+  refreshToken   String?
+  lastLoginAt    DateTime?
+  college        College?      @relation(fields: [collegeId], references: [id])
+  role           Role          @relation(fields: [roleId], references: [id])
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+  uploads        UploadJob[]   @relation("UploadRequestedBy")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  description String?
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  key         String           @unique
+  description String?
+  roles       RolePermission[]
+  createdAt   DateTime         @default(now())
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role        @relation(fields: [roleId], references: [id])
+  permission   Permission  @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model UploadJob {
+  id                String            @id @default(uuid())
+  collegeId         String
+  uploadedById      String
+  fileName          String
+  originalFileName  String
+  fileType          FileType
+  status            UploadJobStatus   @default(PENDING)
+  storageKey        String
+  fileSize          BigInt
+  sheetName         String?
+  totalRows         Int               @default(0)
+  processedRows     Int               @default(0)
+  successRows       Int               @default(0)
+  failedRows        Int               @default(0)
+  metadata          Json?
+  completedAt       DateTime?
+  college           College           @relation(fields: [collegeId], references: [id])
+  uploadedBy        User              @relation("UploadRequestedBy", fields: [uploadedById], references: [id])
+  uploadedFiles     UploadedFile[]
+  validationErrors  ValidationError[]
+  generatedFiles    GeneratedFile[]
+  nadUploads        NadUpload[]
+  queueEntries      JobQueue[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+}
+
+model UploadedFile {
+  id            String    @id @default(uuid())
+  uploadJobId   String
+  sheetName     String?
+  columnPreview Json?
+  rowPreview    Json?
+  checksum      String?
+  uploadJob     UploadJob @relation(fields: [uploadJobId], references: [id])
+  createdAt     DateTime  @default(now())
+}
+
+model MappingTemplate {
+  id            String    @id @default(uuid())
+  collegeId     String
+  name          String
+  description   String?
+  sourceColumns Json
+  targetSchema  Json
+  confidence    Float?
+  college       College   @relation(fields: [collegeId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model ValidationError {
+  id           String    @id @default(uuid())
+  uploadJobId  String
+  rowNumber    Int
+  fieldName    String
+  invalidValue String?
+  errorType    String
+  message      String
+  metadata     Json?
+  uploadJob    UploadJob @relation(fields: [uploadJobId], references: [id])
+  createdAt    DateTime  @default(now())
+}
+
+model NadSchema {
+  id             String              @id @default(uuid())
+  collegeId      String?
+  name           String
+  version        String
+  format         GeneratedFileFormat
+  config         Json
+  isDefault      Boolean             @default(false)
+  college        College?            @relation(fields: [collegeId], references: [id])
+  generatedFiles GeneratedFile[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+}
+
+model GeneratedFile {
+  id           String              @id @default(uuid())
+  uploadJobId  String
+  schemaId     String
+  format       GeneratedFileFormat
+  storageKey   String
+  fileName     String
+  checksum     String?
+  uploadJob    UploadJob           @relation(fields: [uploadJobId], references: [id])
+  schema       NadSchema           @relation(fields: [schemaId], references: [id])
+  nadUploads   NadUpload[]
+  createdAt    DateTime            @default(now())
+}
+
+model NadUpload {
+  id              String           @id @default(uuid())
+  uploadJobId     String
+  generatedFileId String
+  mode            NadUploadMode
+  status          NadUploadStatus  @default(QUEUED)
+  externalId      String?
+  responsePayload Json?
+  screenshotKey   String?
+  attemptedAt     DateTime?
+  completedAt     DateTime?
+  uploadJob       UploadJob        @relation(fields: [uploadJobId], references: [id])
+  generatedFile   GeneratedFile    @relation(fields: [generatedFileId], references: [id])
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  userId     String?
+  collegeId  String?
+  action     AuditAction
+  ipAddress  String?
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  user       User?       @relation(fields: [userId], references: [id])
+  createdAt  DateTime    @default(now())
+}
+
+model Notification {
+  id        String            @id @default(uuid())
+  collegeId String?
+  userId    String?
+  type      NotificationType
+  title     String
+  message   String
+  readAt    DateTime?
+  payload   Json?
+  college   College?          @relation(fields: [collegeId], references: [id])
+  user      User?             @relation(fields: [userId], references: [id])
+  createdAt DateTime          @default(now())
+}
+
+model JobQueue {
+  id          String       @id @default(uuid())
+  uploadJobId String?
+  queueType   JobQueueType
+  status      String
+  attempts    Int          @default(0)
+  payload     Json?
+  lastError   String?
+  uploadJob   UploadJob?   @relation(fields: [uploadJobId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}

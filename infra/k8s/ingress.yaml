@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nad-platform-ingress
+  namespace: nad-platform
+spec:
+  rules:
+    - host: nad.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nad-frontend
+                port:
+                  number: 3000
+    - host: api.nad.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nad-backend
+                port:
+                  number: 4000
